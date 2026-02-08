@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cask of Amontillado: A Cozy Life Sim</title>
+  
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tlafleur.github.io/cask-of-amontillado/">
+  <meta property="og:title" content="Cask of Amontillado">
+  <meta property="og:description" content="A cozy life sim of preparation and premeditation. Based on the tale by Edgar Allan Poe.">
+  <meta property="og:image" content="https://tlafleur.github.io/cask-of-amontillado/cover.png">
+  
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cask of Amontillado">
+  <meta name="twitter:description" content="A cozy life sim of preparation and premeditation. Based on the tale by Edgar Allan Poe.">
+  <meta name="twitter:image" content="https://tlafleur.github.io/cask-of-amontillado/cover.png">
+  
+  <!-- Standard meta -->
+  <meta name="description" content="A cozy life sim of preparation and premeditation. Tend to your catacombs, befriend mice, and prepare your revenge before Carnival arrives.">
+  <meta name="author" content="Travis Neilson & Claude (Anthropic)">
+  
+  <!-- Favicon - simple skull emoji as SVG -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💀</text></svg>">
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body, #root {
+      height: 100%;
+      width: 100%;
+    }
+    body {
+      background-color: #0a0908;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  
+  <script type="text/babel">
+    const { useState, useCallback, useRef } = React;
+
+    const TOTAL_DAYS = 14;
+    const ACTIONS_PER_DAY = 3;
+
+    const GAME_STATES = {
+      TITLE: 'title',
+      PLAYING: 'playing',
+      CARNIVAL: 'carnival',
+      ENDING: 'ending',
+      FAILURE: 'failure',
+      CREDITS: 'credits'
+    };
+
+    const REQUIREMENTS = {
+      bricks: 12,
+      mortar: 8,
+      amontillado: 1,
+      catacombReadiness: 80
+    };
+
+    const ASCII_TITLE = `
+░█▀▀░█▀█░█▀▀░█░█
+░█░░░█▀█░▀▀█░█▀▄
+░▀▀▀░▀░▀░▀▀▀░▀░▀
+   of Amontillado
+`;
+
+    const ASCII_CATACOMB = `
+    ▄▄████▄▄
+  ▄██░░░░░░██▄
+ ██░░░░░░░░░░██
+██░░░▄▄▄▄░░░░░██
+█░░░██████░░░░░█
+█░░░██████░░░░░█
+█░░░░░░░░░░░░░░█
+█▄▄▄▄▄▄▄▄▄▄▄▄▄▄█
+`;
+
+    const ASCII_WALL = `
+▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+▓░▒▓░▒▓░▒▓░▒▓░▒▓
+▓▒░▓▒░▓▒░▓▒░▓▒░▓
+▓░▒▓░▒▓░▒▓░▒▓░▒▓
+▓▒░▓▒░▓▒░▓▒░▓▒░▓
+`;
+
+    const MORNING_MESSAGES = [
+      "The pale light finds you already awake.",
+      "You rise before dawn. There is much to do.",
+      "Another day. The catacombs wait below.",
+      "Sleep came poorly. No matter.",
+      "The morning bells sound distant, irrelevant.",
+      "You take your coffee cold. Time presses.",
+      "The weight of purpose settles on your shoulders.",
+      "Dreams of old injuries. You wake with clarity.",
+      "The servants move about the palazzo. They suspect nothing.",
+      "Fog lies heavy upon the canals. A good omen for dark work.",
+      "You dress with care. Appearances must be maintained.",
+      "The mirror shows a patient man. You barely recognize yourself.",
+      "Birds stir in the courtyard. Even they seem to whisper of vengeance.",
+      "Your hands do not shake. Not anymore.",
+      "The family crypt calls to you. Soon it will have a new tenant.",
+      "You breakfast alone. You have always been alone.",
+      "The morning post brings nothing of consequence. All that matters lies below.",
+      "Carnival approaches. You can almost taste the anticipation.",
+      "You check the calendar. The days dwindle like candle wax.",
+      "A restless night. But rest will come. After.",
+      "The coat of arms above the mantle: the foot crushing the serpent. You smile.",
+      "You dream of walls. You wake satisfied.",
+      "The household stirs. Let them. Your work is secret.",
+      "Another dawn. Closer now. So much closer.",
+    ];
+
+    const INJURY_FLASHBACKS = [
+      "You remember his laughter at the palazzo. The way others joined in.",
+      "The letter he wrote. The doors it closed.",
+      "Your family name, spoken with such contempt.",
+      "The inheritance. The lies he told the magistrate.",
+      "How he smiled while he ruined you.",
+      "A thousand injuries. You have borne them all.",
+      "The toast he made at the Doge's banquet. The room that laughed.",
+      "Your sister's tears. His casual cruelty.",
+      "The contract he broke. The witnesses who looked away.",
+      "When he spoke of the Montresor fortune as if it were already his.",
+      "The mask he wears. The one of friendship. You know what lies beneath.",
+      "His hand on your shoulder. 'My dear friend,' he said. The mockery in it.",
+      "The whispers that followed you through the piazza. His whispers.",
+      "How he pronounced your name. Like something spoiled.",
+      "The vintage he praised at your table, then mocked to others.",
+      "Your father's ring, which he coveted. Which he asked after.",
+      "The thousand injuries. The one insult. You remember them all.",
+      "His expertise in wine. His pride in it. It will be his undoing.",
+      "The way he dismisses Luchesi. 'He cannot tell Amontillado from Sherry.' Useful.",
+      "A lifetime of slights. A single evening will balance the scales.",
+    ];
+
+    const MOUSE_NAMES = [
+      "Whiskers", "Bones", "Nitre", "Shadow", "Dust", 
+      "Pilgrim", "Fortunata", "Inkwell", "Cobweb"
+    ];
+
+    const MOUSE_GIFTS = [
+      "a small coin from a forgotten alcove",
+      "knowledge of a hidden passage",
+      "a moment of companionship in the dark",
+      "a warning squeak about unstable stones",
+      "nothing but quiet company",
+    ];
+
+    function CaskOfAmontillado() {
+      const [gameState, setGameState] = useState(GAME_STATES.TITLE);
+      const [day, setDay] = useState(1);
+      const [actionsLeft, setActionsLeft] = useState(ACTIONS_PER_DAY);
+      const [resources, setResources] = useState({
+        coin: 5,
+        bricks: 0,
+        mortar: 0,
+        amontillado: 0,
+        catacombReadiness: 20,
+      });
+      const [mice, setMice] = useState([]);
+      const [messages, setMessages] = useState([]);
+      const [carnivalStep, setCarnivalStep] = useState(0);
+      const [wallProgress, setWallProgress] = useState(0);
+      
+      const topRef = useRef(null);
+
+      const addMessage = useCallback((msg) => {
+        setMessages(prev => [...prev.slice(-4), msg]);
+      }, []);
+
+      const startGame = () => {
+        setGameState(GAME_STATES.PLAYING);
+        setDay(1);
+        setActionsLeft(ACTIONS_PER_DAY);
+        setResources({ coin: 5, bricks: 0, mortar: 0, amontillado: 0, catacombReadiness: 20 });
+        setMice([]);
+        setMessages([MORNING_MESSAGES[Math.floor(Math.random() * MORNING_MESSAGES.length)]]);
+        setCarnivalStep(0);
+        setWallProgress(0);
+      };
+
+      const daysRemaining = TOTAL_DAYS - day;
+
+      const endDay = () => {
+        if (topRef.current) {
+          topRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        if (day >= TOTAL_DAYS) {
+          if (
+            resources.bricks >= REQUIREMENTS.bricks &&
+            resources.mortar >= REQUIREMENTS.mortar &&
+            resources.amontillado >= REQUIREMENTS.amontillado &&
+            resources.catacombReadiness >= REQUIREMENTS.catacombReadiness
+          ) {
+            setGameState(GAME_STATES.CARNIVAL);
+          } else {
+            setGameState(GAME_STATES.FAILURE);
+          }
+        } else {
+          setDay(d => d + 1);
+          setActionsLeft(ACTIONS_PER_DAY);
+          const newMorning = MORNING_MESSAGES[Math.floor(Math.random() * MORNING_MESSAGES.length)];
+          
+          if (Math.random() < 0.3 && day > 5) {
+            const flashback = INJURY_FLASHBACKS[Math.floor(Math.random() * INJURY_FLASHBACKS.length)];
+            setMessages([flashback, newMorning]);
+          } else {
+            setMessages([newMorning]);
+          }
+        }
+      };
+
+      const performAction = (action) => {
+        if (actionsLeft <= 0) return;
+        
+        setActionsLeft(a => a - 1);
+        
+        switch (action) {
+          case 'work':
+            const earned = 2 + Math.floor(Math.random() * 3);
+            setResources(r => ({ ...r, coin: r.coin + earned }));
+            const workMessages = [
+              `You labor above-ground. Earned ${earned} coin. No one suspects.`,
+              `A day of honest work. ${earned} coin. If only they knew your true vocation.`,
+              `The work is dull but necessary. ${earned} coin added to the fund.`,
+              `You attend to business. Smile at associates. ${earned} coin earned. The mask never slips.`,
+              `Commerce and pleasantries. ${earned} coin. Below, your real work waits.`,
+              `${earned} coin for the day's labor. You count it twice, thinking of masonry supplies.`,
+              `The guild pays well today. ${earned} coin. Fortunato's money, indirectly. How fitting.`,
+            ];
+            addMessage(workMessages[Math.floor(Math.random() * workMessages.length)]);
+            break;
+            
+          case 'buyBricks':
+            if (resources.coin >= 3) {
+              const bricks = 2 + Math.floor(Math.random() * 2);
+              setResources(r => ({ ...r, coin: r.coin - 3, bricks: r.bricks + bricks }));
+              const brickMessages = [
+                `${bricks} bricks acquired. The mason asks no questions.`,
+                `${bricks} bricks, wrapped in burlap. Heavy in your arms, heavier in purpose.`,
+                `The mason squints but takes your coin. ${bricks} bricks.`,
+                `${bricks} bricks of good Venetian clay. They will serve.`,
+                `You count them twice. ${bricks} bricks. Never enough, until suddenly they are.`,
+              ];
+              addMessage(brickMessages[Math.floor(Math.random() * brickMessages.length)]);
+            } else {
+              const failMessages = [
+                "Insufficient coin. The mason turns you away.",
+                "You count your purse twice. Still not enough. The errand was wasted.",
+                "The mason laughs. 'Come back when you have real money.' The hours slip away.",
+                "Empty pockets. Empty hands. Time squandered.",
+              ];
+              addMessage(failMessages[Math.floor(Math.random() * failMessages.length)]);
+            }
+            break;
+            
+          case 'buyMortar':
+            if (resources.coin >= 2) {
+              const mortar = 2 + Math.floor(Math.random() * 2);
+              setResources(r => ({ ...r, coin: r.coin - 2, mortar: r.mortar + mortar }));
+              const mortarMessages = [
+                `${mortar} portions of mortar. It will set quickly in the damp.`,
+                `${mortar} measures secured. It will bind what must be bound.`,
+                `The powder is fine and grey. ${mortar} portions. It smells of endings.`,
+                `${mortar} portions secured. The vendor asks after your building project. You smile thinly.`,
+                `${mortar} portions. You rub it between thumb and finger. It will serve.`,
+              ];
+              addMessage(mortarMessages[Math.floor(Math.random() * mortarMessages.length)]);
+            } else {
+              const failMessages = [
+                "Not enough coin. You leave empty-handed.",
+                "The merchant waits. You fumble. Not enough. Another hour lost.",
+                "Your purse mocks you with its lightness. The trip yields nothing.",
+              ];
+              addMessage(failMessages[Math.floor(Math.random() * failMessages.length)]);
+            }
+            break;
+            
+          case 'buyAmontillado':
+            if (resources.coin >= 8) {
+              setResources(r => ({ ...r, coin: r.coin - 8, amontillado: r.amontillado + 1 }));
+              const amontilladoMessages = [
+                "A pipe of Amontillado. The merchant remarks on your fine taste. The bait is set.",
+                "Amontillado—or what passes for it. Fortunato will know. He always knows. That is the point.",
+                "The sherry gleams amber in its vessel. A lure for a connoisseur. A trap for a fool.",
+                "You secure the Amontillado. The merchant mentions Fortunato would envy such a find. You say nothing.",
+              ];
+              addMessage(amontilladoMessages[Math.floor(Math.random() * amontilladoMessages.length)]);
+            } else {
+              const failMessages = [
+                "The Amontillado is dear. You lack the funds.",
+                "Fine sherry demands fine coin. You have neither today. The hours vanish regardless.",
+                "The wine merchant eyes your thin purse. You retreat, empty-handed, time wasted.",
+                "Not enough. The Amontillado remains behind glass. The day is spent.",
+              ];
+              addMessage(failMessages[Math.floor(Math.random() * failMessages.length)]);
+            }
+            break;
+            
+          case 'clearRubble':
+            const rubbleCleared = 8 + Math.floor(Math.random() * 8);
+            setResources(r => ({ ...r, catacombReadiness: Math.min(100, r.catacombReadiness + rubbleCleared) }));
+            const rubbleMessages = [
+              `You clear the ancient debris. The path opens further. (+${rubbleCleared} readiness)`,
+              `Stone by stone, you remove the fallen masonry. The way deepens. (+${rubbleCleared} readiness)`,
+              `Your hands ache from the labor. But the passage is clearer now. (+${rubbleCleared} readiness)`,
+              `Centuries of collapse, undone in hours. The catacombs yield to your purpose. (+${rubbleCleared} readiness)`,
+              `You work by torchlight. The rubble surrenders. (+${rubbleCleared} readiness)`,
+              `Dust clouds your lungs. You do not stop. (+${rubbleCleared} readiness)`,
+            ];
+            addMessage(rubbleMessages[Math.floor(Math.random() * rubbleMessages.length)]);
+            break;
+            
+          case 'tendNitre':
+            const nitreBonus = 5 + Math.floor(Math.random() * 5);
+            setResources(r => ({ ...r, catacombReadiness: Math.min(100, r.catacombReadiness + nitreBonus) }));
+            const nitreMessages = [
+              `The white web-work gleams on the walls. You scrape it from the path. (+${nitreBonus} readiness)`,
+              `Nitre hangs like frozen tears. You brush it aside. (+${nitreBonus} readiness)`,
+              `The salt encrustation grows thick here. You clear what you can. (+${nitreBonus} readiness)`,
+              `Your torch illuminates the nitre's crystalline patterns. Beautiful. Deadly to linger near. (+${nitreBonus} readiness)`,
+              `The damp breeds these white growths. You tend to them as a gardener tends weeds. (+${nitreBonus} readiness)`,
+              `Fortunato will cough in this air. That is part of the plan. But the path must be clear. (+${nitreBonus} readiness)`,
+            ];
+            addMessage(nitreMessages[Math.floor(Math.random() * nitreMessages.length)]);
+            break;
+            
+          case 'arrangeBones':
+            const bonesBonus = 4 + Math.floor(Math.random() * 4);
+            setResources(r => ({ ...r, catacombReadiness: Math.min(100, r.catacombReadiness + bonesBonus) }));
+            const bonesMessages = [
+              `The bones of the Montresors. You arrange them with care. They will not mind one more. (+${bonesBonus} readiness)`,
+              `Skulls grin from the walls. You stack them higher, creating space. (+${bonesBonus} readiness)`,
+              `Your ancestors watch from empty sockets. They approve of what you do. (+${bonesBonus} readiness)`,
+              `Femurs and ribs, arranged like grotesque art. The recess takes shape. (+${bonesBonus} readiness)`,
+              `You work among the dead. Soon they will have company. (+${bonesBonus} readiness)`,
+              `The ossuary grows more orderly. Your family would be proud. (+${bonesBonus} readiness)`,
+              `Bone against bone. A rampart of the departed. It will hide your work well. (+${bonesBonus} readiness)`,
+            ];
+            addMessage(bonesMessages[Math.floor(Math.random() * bonesMessages.length)]);
+            break;
+            
+          case 'mice':
+            if (mice.length < 3 && Math.random() > 0.3) {
+              const newMouse = MOUSE_NAMES[Math.floor(Math.random() * MOUSE_NAMES.length)];
+              if (!mice.includes(newMouse)) {
+                setMice(m => [...m, newMouse]);
+                const gift = MOUSE_GIFTS[Math.floor(Math.random() * MOUSE_GIFTS.length)];
+                if (gift.includes("coin")) {
+                  setResources(r => ({ ...r, coin: r.coin + 1 }));
+                }
+                addMessage(`A small gray friend emerges. You name it ${newMouse}. It brings you ${gift}.`);
+              } else {
+                const watchMessages = [
+                  "The mice watch from the shadows. They remember kindness.",
+                  "Small eyes glitter in the torchlight. Your companions in the dark.",
+                  "A familiar squeak echoes. The mice know your footsteps now.",
+                ];
+                addMessage(watchMessages[Math.floor(Math.random() * watchMessages.length)]);
+              }
+            } else if (mice.length > 0) {
+              const mouse = mice[Math.floor(Math.random() * mice.length)];
+              const friendMessages = [
+                `${mouse} brushes against your ankle. A small comfort in the dark.`,
+                `${mouse} perches on a nearby skull, watching you work. Silent company.`,
+                `You feel ${mouse}'s whiskers against your hand. Even here, there is gentleness.`,
+                `${mouse} leads you around a puddle. The mice know these passages better than you.`,
+                `${mouse} chitters softly. A greeting, perhaps. Or a warning.`,
+              ];
+              addMessage(friendMessages[Math.floor(Math.random() * friendMessages.length)]);
+            } else {
+              const waitingMessages = [
+                "You leave crumbs in the darkness. Patient. Waiting.",
+                "Bread crusts scattered like offerings. The catacombs are not yet ready to share their secrets.",
+                "You sit quietly, crumbs in hand. Nothing stirs. Not yet.",
+                "The darkness holds its breath. No mice today. Only bones and silence.",
+              ];
+              addMessage(waitingMessages[Math.floor(Math.random() * waitingMessages.length)]);
+            }
+            break;
+        }
+      };
+
+      const carnivalSequence = [
+        { text: "Carnival night. The streets writhe with masks and torches.", action: "Continue" },
+        { text: "You find Fortunato as expected—drunk, dressed as a fool, bells jingling on his cap.", action: "Approach him" },
+        { text: '"My dear Fortunato, you are luckily met. I have received a pipe of what passes for Amontillado."', action: "Continue" },
+        { text: 'His eyes sharpen despite the wine. "Amontillado? Impossible. In the middle of Carnival?"', action: '"I have my doubts"' },
+        { text: '"Amontillado!" He takes your arm. "Let us go." The bells jingle.', action: "Lead him to the palazzo" },
+        { text: "Through the revelers. Through the empty palazzo. To the mouth of the catacombs.", action: "Descend" },
+        { text: "The cold closes around you both. He coughs. The nitre. You offer wine from the alcoves.", action: "Continue deeper" },
+        { text: "Bone upon bone. The Montresors in their eternal repose. Fortunato laughs nervously. Drinks more.", action: "Continue" },
+        { text: "At last—the recess. The chains wait, rusted and patient, against the granite.", action: "Now" },
+        { text: "In his confusion, he does not resist. The chains are fast. The padlock clicks.", action: "Begin" },
+      ];
+
+      const progressCarnival = () => {
+        if (carnivalStep < carnivalSequence.length - 1) {
+          setCarnivalStep(s => s + 1);
+        } else {
+          setGameState(GAME_STATES.ENDING);
+        }
+      };
+
+      const buildWall = () => {
+        if (wallProgress < 10) {
+          setWallProgress(w => w + 1);
+        }
+      };
+
+      const getWallArt = () => {
+        const layers = Math.floor(wallProgress / 2);
+        let art = "█░░░░░░░░░░░░░░█\n";
+        for (let i = 0; i < layers; i++) {
+          art += "█▓▒░▓▒░▓▒░▓▒░▓▒█\n";
+        }
+        for (let i = layers; i < 5; i++) {
+          art += "█              █\n";
+        }
+        art += "█▄▄▄▄▄▄▄▄▄▄▄▄▄▄█";
+        return art;
+      };
+
+      const wallMessages = [
+        "The first tier. He watches, uncomprehending.",
+        "The second tier. He is silent.",
+        "The third. A low moan, no longer the voice of a noble man.",
+        "The fourth. 'The Amontillado!' he cries.",
+        "The fifth. He laughs. You pause. Then continue.",
+        "The sixth tier. The wall is nearly at your breast.",
+        "The seventh. You hear the bells jingling.",
+        "The eighth. The ninth. 'For the love of God, Montresor!'",
+        "'Yes,' you reply. 'For the love of God.'",
+        "The final stone. No answer from within. The bells are still.",
+      ];
+
+      // STYLES
+      const containerStyle = {
+        minHeight: '100vh',
+        backgroundColor: '#0a0908',
+        color: '#d4c5b5',
+        fontFamily: '"Courier New", Courier, monospace',
+        padding: '20px',
+        maxWidth: '600px',
+        margin: '0 auto',
+        lineHeight: 1.6,
+      };
+
+      const buttonStyle = {
+        backgroundColor: '#1a1815',
+        color: '#d4c5b5',
+        border: '1px solid #3d3630',
+        padding: '12px 20px',
+        margin: '4px',
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+        fontSize: '14px',
+        minHeight: '44px',
+        transition: 'all 0.2s',
+      };
+
+      const disabledButtonStyle = {
+        ...buttonStyle,
+        opacity: 0.4,
+        cursor: 'not-allowed',
+      };
+
+      const headerStyle = {
+        textAlign: 'center',
+        marginBottom: '20px',
+        borderBottom: '1px solid #3d3630',
+        paddingBottom: '20px',
+      };
+
+      const resourceBarStyle = {
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '10px',
+        marginBottom: '20px',
+        padding: '10px',
+        backgroundColor: '#12100e',
+        fontSize: '13px',
+      };
+
+      const messageBoxStyle = {
+        backgroundColor: '#12100e',
+        padding: '15px',
+        marginBottom: '20px',
+        minHeight: '100px',
+        borderLeft: '2px solid #5c4d3d',
+      };
+
+      const asciiStyle = {
+        fontFamily: 'monospace',
+        whiteSpace: 'pre',
+        fontSize: '12px',
+        lineHeight: 1.2,
+        color: '#8b7355',
+      };
+
+      // TITLE SCREEN
+      if (gameState === GAME_STATES.TITLE) {
+        return (
+          <div style={containerStyle}>
+            <div style={{ textAlign: 'center', marginTop: '60px' }}>
+              <pre style={{ ...asciiStyle, fontSize: '16px', color: '#d4c5b5' }}>{ASCII_TITLE}</pre>
+              <pre style={asciiStyle}>{ASCII_CATACOMB}</pre>
+              <p style={{ margin: '30px 0', fontStyle: 'italic', color: '#8b7355' }}>
+                "The thousand injuries of Fortunato I had borne as I best could, but when he ventured upon insult I vowed revenge."
+              </p>
+              <p style={{ fontSize: '14px', marginBottom: '30px' }}>
+                A cozy life sim of preparation and premeditation.
+              </p>
+              <button 
+                style={buttonStyle}
+                onClick={startGame}
+                onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+              >
+                Begin
+              </button>
+              <div style={{ marginTop: '15px' }}>
+                <button 
+                  style={{ ...buttonStyle, fontSize: '12px', padding: '8px 16px', minHeight: '36px' }}
+                  onClick={() => setGameState(GAME_STATES.CREDITS)}
+                  onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                  onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+                >
+                  Credits
+                </button>
+              </div>
+              <p style={{ fontSize: '12px', color: '#5c4d3d', marginTop: '40px' }}>
+                {TOTAL_DAYS} days until Carnival.
+              </p>
+            </div>
+          </div>
+        );
+      }
+
+      // CREDITS SCREEN
+      if (gameState === GAME_STATES.CREDITS) {
+        return (
+          <div style={containerStyle}>
+            <div style={{ textAlign: 'center', marginTop: '40px' }}>
+              <h2 style={{ color: '#8b7355', marginBottom: '40px', fontSize: '24px' }}>Credits</h2>
+              
+              <div style={{ marginBottom: '35px' }}>
+                <p style={{ color: '#5c4d3d', fontSize: '12px', marginBottom: '5px' }}>BASED ON</p>
+                <p style={{ fontSize: '16px' }}>"The Cask of Amontillado"</p>
+                <p style={{ color: '#8b7355' }}>by Edgar Allan Poe (1846)</p>
+              </div>
+              
+              <div style={{ marginBottom: '35px' }}>
+                <p style={{ color: '#5c4d3d', fontSize: '12px', marginBottom: '5px' }}>INSPIRED BY</p>
+                <p style={{ fontSize: '14px', maxWidth: '400px', margin: '0 auto', lineHeight: 1.6 }}>
+                  A post by <span style={{ color: '#8b7355' }}>@Louisa@mastodon.xyz</span>
+                </p>
+                <p style={{ fontSize: '13px', fontStyle: 'italic', color: '#8b7355', marginTop: '10px', maxWidth: '380px', margin: '10px auto 0' }}>
+                  "Cask of Amontillado cozy life sim: you wake up every day, go down to the catacombs and arrange cobwebs, tend to the nitre, clear paths through the rubble, and make sure you have enough money by carnival season to buy masonry supplies to kill Fortunato. Also you can befriend the catacomb mice"
+                </p>
+                <p style={{ fontSize: '11px', color: '#5c4d3d', marginTop: '8px' }}>
+                  November 29, 2025
+                </p>
+              </div>
+              
+              <div style={{ marginBottom: '35px' }}>
+                <p style={{ color: '#5c4d3d', fontSize: '12px', marginBottom: '5px' }}>CREATED BY</p>
+                <p style={{ fontSize: '14px' }}>Travis Neilson</p>
+                <p style={{ color: '#8b7355', fontSize: '13px' }}>& Claude (Anthropic)</p>
+              </div>
+              
+              <div style={{ marginBottom: '40px' }}>
+                <p style={{ color: '#5c4d3d', fontSize: '12px', marginBottom: '5px' }}>MADE WITH</p>
+                <p style={{ fontSize: '13px', color: '#8b7355' }}>React, dark humor, and premeditation</p>
+              </div>
+
+              <div style={{ 
+                borderTop: '1px solid #3d3630', 
+                paddingTop: '25px', 
+                marginTop: '30px',
+                fontSize: '12px',
+                color: '#5c4d3d'
+              }}>
+                <p style={{ fontStyle: 'italic' }}>
+                  "Nemo me impune lacessit."
+                </p>
+                <p style={{ marginTop: '5px' }}>
+                  No one attacks me with impunity.
+                </p>
+                <p style={{ marginTop: '3px', fontSize: '11px' }}>
+                  — Montresor family motto
+                </p>
+              </div>
+              
+              <button 
+                style={{ ...buttonStyle, marginTop: '40px' }}
+                onClick={() => setGameState(GAME_STATES.TITLE)}
+                onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+              >
+                Return
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // FAILURE STATE
+      if (gameState === GAME_STATES.FAILURE) {
+        const missing = [];
+        if (resources.bricks < REQUIREMENTS.bricks) missing.push(`bricks (${resources.bricks}/${REQUIREMENTS.bricks})`);
+        if (resources.mortar < REQUIREMENTS.mortar) missing.push(`mortar (${resources.mortar}/${REQUIREMENTS.mortar})`);
+        if (resources.amontillado < REQUIREMENTS.amontillado) missing.push("the Amontillado");
+        if (resources.catacombReadiness < REQUIREMENTS.catacombReadiness) missing.push(`catacomb readiness (${resources.catacombReadiness}/${REQUIREMENTS.catacombReadiness})`);
+        
+        return (
+          <div style={containerStyle}>
+            <div style={{ textAlign: 'center', marginTop: '60px' }}>
+              <h2 style={{ color: '#8b7355' }}>Carnival Night</h2>
+              <p style={{ margin: '30px 20px', fontStyle: 'italic' }}>
+                The moment arrives, but you are not ready.
+              </p>
+              <p style={{ margin: '20px', color: '#5c4d3d' }}>
+                You lack: {missing.join(', ')}.
+              </p>
+              <p style={{ margin: '30px 20px' }}>
+                Fortunato lives. The thousand injuries remain unavenged. Perhaps next year.
+              </p>
+              <button 
+                style={buttonStyle}
+                onClick={startGame}
+                onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // CARNIVAL SEQUENCE
+      if (gameState === GAME_STATES.CARNIVAL) {
+        const current = carnivalSequence[carnivalStep];
+        return (
+          <div style={containerStyle}>
+            <div style={{ textAlign: 'center', marginTop: '40px' }}>
+              <h2 style={{ color: '#8b7355', marginBottom: '30px' }}>Carnival Night</h2>
+              <p style={{ 
+                margin: '40px 20px', 
+                fontSize: '16px',
+                lineHeight: 1.8,
+              }}>
+                {current.text}
+              </p>
+              <button 
+                style={{ ...buttonStyle, marginTop: '30px' }}
+                onClick={progressCarnival}
+                onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+              >
+                {current.action}
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // ENDING SEQUENCE - THE WALL
+      if (gameState === GAME_STATES.ENDING) {
+        if (wallProgress < 10) {
+          return (
+            <div style={containerStyle}>
+              <div style={{ textAlign: 'center', marginTop: '40px' }}>
+                <pre style={{ ...asciiStyle, fontSize: '14px', marginBottom: '20px' }}>
+                  {getWallArt()}
+                </pre>
+                <p style={{ 
+                  margin: '30px 20px', 
+                  fontSize: '15px',
+                  minHeight: '60px',
+                }}>
+                  {wallMessages[wallProgress]}
+                </p>
+                <button 
+                  style={{ ...buttonStyle, marginTop: '20px' }}
+                  onClick={buildWall}
+                  onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                  onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+                >
+                  {wallProgress < 9 ? "Lay another tier" : "Place the final stone"}
+                </button>
+              </div>
+            </div>
+          );
+        } else {
+          // Final ending
+          return (
+            <div style={containerStyle}>
+              <div style={{ textAlign: 'center', marginTop: '60px' }}>
+                <pre style={asciiStyle}>{ASCII_WALL}</pre>
+                <p style={{ 
+                  margin: '40px 20px', 
+                  fontStyle: 'italic',
+                  fontSize: '16px',
+                }}>
+                  Against the new masonry you re-erect the old rampart of bones.
+                </p>
+                <p style={{ margin: '30px 20px' }}>
+                  For the half of a century no mortal has disturbed them.
+                </p>
+                <p style={{ 
+                  margin: '40px 20px', 
+                  fontSize: '18px',
+                  color: '#d4c5b5',
+                  fontStyle: 'italic',
+                }}>
+                  In pace requiescat.
+                </p>
+                {mice.length > 0 && (
+                  <p style={{ margin: '30px 20px', fontSize: '12px', color: '#5c4d3d' }}>
+                    {mice.join(', ')} {mice.length === 1 ? 'remains' : 'remain'} your only {mice.length === 1 ? 'companion' : 'companions'}.
+                  </p>
+                )}
+                <button 
+                  style={{ ...buttonStyle, marginTop: '40px' }}
+                  onClick={startGame}
+                  onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                  onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+                >
+                  Begin anew
+                </button>
+                <div style={{ marginTop: '15px' }}>
+                  <button 
+                    style={{ ...buttonStyle, fontSize: '12px', padding: '8px 16px', minHeight: '36px' }}
+                    onClick={() => setGameState(GAME_STATES.CREDITS)}
+                    onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+                    onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+                  >
+                    Credits
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        }
+      }
+
+      // MAIN GAME
+      const canAct = actionsLeft > 0;
+      const readyForCarnival = 
+        resources.bricks >= REQUIREMENTS.bricks &&
+        resources.mortar >= REQUIREMENTS.mortar &&
+        resources.amontillado >= REQUIREMENTS.amontillado &&
+        resources.catacombReadiness >= REQUIREMENTS.catacombReadiness;
+
+      return (
+        <div style={containerStyle}>
+          <div ref={topRef} style={{ height: 0 }} />
+          <div style={headerStyle}>
+            <div style={{ fontSize: '18px', marginBottom: '5px' }}>Day {day} of {TOTAL_DAYS}</div>
+            <div style={{ fontSize: '14px', color: daysRemaining <= 3 ? '#a65d5d' : '#8b7355' }}>
+              {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} until Carnival
+            </div>
+            <div style={{ fontSize: '14px', marginTop: '5px' }}>
+              Actions remaining: {actionsLeft}
+            </div>
+          </div>
+
+          <div style={resourceBarStyle}>
+            <span>Coin: {resources.coin}</span>
+            <span>Bricks: {resources.bricks}/{REQUIREMENTS.bricks}</span>
+            <span>Mortar: {resources.mortar}/{REQUIREMENTS.mortar}</span>
+            <span>Amontillado: {resources.amontillado >= 1 ? '✓' : '—'}</span>
+            <span>Readiness: {resources.catacombReadiness}%</span>
+            {mice.length > 0 && <span>Mice: {mice.length}</span>}
+          </div>
+
+          {readyForCarnival && (
+            <div style={{ 
+              backgroundColor: '#1a2518', 
+              padding: '10px', 
+              marginBottom: '15px',
+              textAlign: 'center',
+              fontSize: '14px',
+              color: '#7a9970',
+            }}>
+              All preparations complete. Await Carnival.
+            </div>
+          )}
+
+          <div style={messageBoxStyle}>
+            {messages.map((msg, i) => (
+              <p key={i} style={{ margin: '8px 0', opacity: i === messages.length - 1 ? 1 : 0.6 }}>
+                {msg}
+              </p>
+            ))}
+          </div>
+
+          <div style={{ marginBottom: '15px' }}>
+            <div style={{ fontSize: '13px', color: '#8b7355', marginBottom: '8px' }}>LABOR</div>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('work')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Work for coin
+            </button>
+          </div>
+
+          <div style={{ marginBottom: '15px' }}>
+            <div style={{ fontSize: '13px', color: '#8b7355', marginBottom: '8px' }}>SUPPLIES</div>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('buyBricks')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Buy bricks (3 coin)
+            </button>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('buyMortar')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Buy mortar (2 coin)
+            </button>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('buyAmontillado')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Acquire Amontillado (8 coin)
+            </button>
+          </div>
+
+          <div style={{ marginBottom: '15px' }}>
+            <div style={{ fontSize: '13px', color: '#8b7355', marginBottom: '8px' }}>THE CATACOMBS</div>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('clearRubble')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Clear rubble
+            </button>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('tendNitre')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Tend to the nitre
+            </button>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('arrangeBones')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Arrange the bones
+            </button>
+            <button 
+              style={canAct ? buttonStyle : disabledButtonStyle}
+              onClick={() => performAction('mice')}
+              disabled={!canAct}
+              onMouseOver={(e) => canAct && (e.target.style.backgroundColor = '#2a2520')}
+              onMouseOut={(e) => canAct && (e.target.style.backgroundColor = '#1a1815')}
+            >
+              Befriend the mice
+            </button>
+          </div>
+
+          <div style={{ borderTop: '1px solid #3d3630', paddingTop: '15px', marginTop: '20px' }}>
+            <button 
+              style={buttonStyle}
+              onClick={endDay}
+              onMouseOver={(e) => e.target.style.backgroundColor = '#2a2520'}
+              onMouseOut={(e) => e.target.style.backgroundColor = '#1a1815'}
+            >
+              {day >= TOTAL_DAYS ? 'Carnival arrives...' : 'End day'}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<CaskOfAmontillado />);
+  </script>
+</body>
+</html>
